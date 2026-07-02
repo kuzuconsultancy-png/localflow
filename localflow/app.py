@@ -1,14 +1,16 @@
-"""LocalFlow orchestrator: hotkey → record → (pipeline grows per phase)."""
+"""LocalFlow orchestrator: hotkey → record → transcribe → (pipeline grows per phase)."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+import threading
 
 from pynput import keyboard
 
 from localflow.audio import SAMPLE_RATE, Recorder, save_wav
 from localflow.config import Config, load_config
+from localflow.stt import Transcriber
 
 
 def resolve_hotkey(name: str) -> keyboard.Key | keyboard.KeyCode:
@@ -28,6 +30,7 @@ class App:
         self.recorder = Recorder()
         self.hotkey = resolve_hotkey(cfg.hotkey)
         self.listener: keyboard.Listener | None = None
+        self.transcriber = None if capture_test else Transcriber(cfg)
 
     # -- hotkey handling ----------------------------------------------------
     def _on_press(self, key) -> None:
@@ -39,7 +42,8 @@ class App:
     def _on_release(self, key) -> None:
         if key == self.hotkey and self.recorder.recording:
             audio = self.recorder.stop()
-            self._handle_audio(audio)
+            # process off the listener thread so the hotkey stays responsive
+            threading.Thread(target=self._handle_audio, args=(audio,), daemon=True).start()
         elif key == keyboard.Key.esc:
             print("[localflow] esc — exiting")
             self.stop()
@@ -48,10 +52,16 @@ class App:
     def _handle_audio(self, audio) -> None:
         seconds = len(audio) / SAMPLE_RATE
         print(f"[localflow] captured {seconds:.1f}s of audio")
-        path = save_wav(audio, "debug_capture.wav")
-        print(f"[localflow] wrote {path.resolve()}")
         if self.capture_test:
+            path = save_wav(audio, "debug_capture.wav")
+            print(f"[localflow] wrote {path.resolve()}")
             self.stop()
+            return
+        transcript = self.transcriber.transcribe(audio)
+        if not transcript:
+            print("[localflow] no speech detected")
+            return
+        print(f"[localflow] transcript: {transcript}")
 
     # -- lifecycle ----------------------------------------------------------
     def run(self) -> None:
