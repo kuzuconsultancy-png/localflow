@@ -9,6 +9,7 @@ import threading
 from pynput import keyboard
 
 from localflow.audio import SAMPLE_RATE, Recorder, save_wav
+from localflow.cleanup import clean
 from localflow.config import Config, load_config
 from localflow.inject import inject_text
 from localflow.stt import Transcriber
@@ -63,7 +64,10 @@ class App:
             print("[localflow] no speech detected")
             return
         print(f"[localflow] transcript: {transcript}")
-        inject_text(transcript, restore_clipboard=self.cfg.restore_clipboard)
+        cleaned = clean(transcript, self.cfg)
+        if cleaned != transcript:
+            print(f"[localflow] cleaned:    {cleaned}")
+        inject_text(cleaned, restore_clipboard=self.cfg.restore_clipboard)
         print("[localflow] injected at cursor")
 
     # -- lifecycle ----------------------------------------------------------

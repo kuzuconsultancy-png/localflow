@@ -29,8 +29,10 @@ language = "en"
 device = "auto"
 
 # Ollama cleanup pass (strip fillers, fix punctuation). Fully local.
+# qwen2.5:1.5b measured ~3s warm on CPU here; bigger models are noticeably
+# slower (phi4-mini ~38s) without better filler-stripping.
 ollama_url = "http://localhost:11434"
-ollama_model = "phi4-mini:latest"
+ollama_model = "qwen2.5:1.5b"
 cleanup_enabled = true
 
 # Transcripts under this many words skip Ollama (regex cleanup only) for speed.
@@ -51,7 +53,7 @@ class Config:
     language: str = "en"
     device: str = "auto"
     ollama_url: str = "http://localhost:11434"
-    ollama_model: str = "phi4-mini:latest"
+    ollama_model: str = "qwen2.5:1.5b"
     cleanup_enabled: bool = True
     word_threshold: int = 10
     restore_clipboard: bool = True
