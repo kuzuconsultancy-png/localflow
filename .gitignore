@@ -3,5 +3,6 @@ __pycache__/
 .venv/
 venv/
 config.toml
+history.txt
 debug_capture.wav
 *.egg-info/

@@ -26,8 +26,9 @@ run.bat            (or: python -m localflow)
 ```
 
 - Hold **right Ctrl** (configurable), speak, release. The cleaned text pastes into whatever app has focus.
-- Tray icon shows state: grey = idle, red = listening, orange = transcribing. Right-click to toggle LLM cleanup or quit.
-- **Esc** in any window quits (only while the app runs).
+- A small **"Listening…"** popup (bottom-center) confirms recording; it flips to **"Transcribing…"**, then vanishes. Disable with `overlay = false`.
+- Tray icon shows state: grey = idle, red = listening, orange = transcribing. Right-click to toggle LLM cleanup, **open your dictation history**, or quit.
+- **Quit** from the tray icon (right-click → Quit). For a keyboard quit, set `quit_hotkey` (e.g. `ctrl+alt+q`); there is no quit key by default, so a stray Esc can't close the app.
 - Mic check without transcription: `python -m localflow --capture-test` records one utterance to `debug_capture.wav`.
 
 ## Config
@@ -36,7 +37,8 @@ run.bat            (or: python -m localflow)
 
 | Key | Default | Meaning |
 |---|---|---|
-| `hotkey` | `ctrl_r` | Push-to-talk key (pynput name or single character) |
+| `hotkey` | `ctrl_r` | Push-to-talk key: pynput name, single character, or a modifier combo like `alt+w` / `ctrl+alt+w` |
+| `quit_hotkey` | `""` | Optional quit shortcut (same syntax as `hotkey`); empty = quit only from the tray icon |
 | `whisper_model` | `base.en` | `tiny.en`/`base.en`/`small.en`/`medium.en`/`large-v3`. `.en` = English-only; for Dutch use a multilingual model (e.g. `base`) + `language = "nl"` |
 | `language` | `en` | Ignored by `.en` models; `""` = auto-detect on multilingual models |
 | `device` | `auto` | CUDA float16 when available, else CPU int8 |
@@ -45,6 +47,8 @@ run.bat            (or: python -m localflow)
 | `word_threshold` | `10` | Transcripts under this many words skip the LLM (regex cleanup, near-instant) |
 | `restore_clipboard` | `true` | Restore previous clipboard text ~200 ms after pasting |
 | `start_sound` | `true` | Beep cues on record start/stop |
+| `overlay` | `true` | Small on-screen "Listening…"/"Transcribing…" popup while dictating |
+| `save_history` | `true` | Log each dictation to a local `history.txt` (open it from the tray menu) |
 
 ## How it works
 
@@ -65,6 +69,7 @@ Measured on this machine (CPU-only): 7.4 s of speech transcribes in ~2.8 s; warm
 - No cloud calls — audio, transcript, and cleanup never leave the machine. Verify with any network monitor: only `localhost:11434` traffic (Ollama).
 - Injection briefly uses the clipboard; previous **text** contents are restored (images/files on the clipboard can't be preserved and are lost).
 - The mic is only open while the hotkey is held.
+- With `save_history = true`, dictations are logged in plaintext to `history.txt` on your machine (never uploaded). Delete the file to clear it, or set `save_history = false` to keep no record.
 
 ## Manual test checklist
 

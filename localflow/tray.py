@@ -27,6 +27,7 @@ class Tray:
         on_quit: Callable[[], None],
         get_cleanup: Callable[[], bool],
         toggle_cleanup: Callable[[], None],
+        open_history: Callable[[], None],
     ) -> None:
         self._images = {state: _dot(color) for state, color in _STATE_COLORS.items()}
         self._state = "idle"
@@ -37,6 +38,7 @@ class Tray:
                 lambda icon, item: toggle_cleanup(),
                 checked=lambda item: get_cleanup(),
             ),
+            pystray.MenuItem("Open history", lambda icon, item: open_history()),
             pystray.MenuItem("Quit", lambda icon, item: on_quit()),
         )
         self._icon = pystray.Icon("localflow", self._images["idle"], "LocalFlow", menu)

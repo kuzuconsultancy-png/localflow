@@ -21,6 +21,12 @@ DEFAULT_TOML = """\
 # Modifiers: ctrl / alt / shift / win. Recording runs while all keys are held.
 hotkey = "ctrl_r"
 
+# Optional shortcut to quit (same syntax as `hotkey`, e.g. "ctrl+alt+q").
+# Empty = no quit key; quit from the tray icon instead (right-click → Quit).
+# A bare key like Esc is easy to hit by accident and would silently close the
+# app, so there is no keyboard quit unless you set one here.
+quit_hotkey = ""
+
 # faster-whisper model: tiny.en / base.en / small.en / medium.en / large-v3
 # ".en" models are English-only. For Dutch use a multilingual one (e.g. "base")
 # and set language = "nl" (or "" for auto-detect).
@@ -45,12 +51,20 @@ restore_clipboard = true
 
 # Short beep on record start/stop.
 start_sound = true
+
+# Small on-screen "Listening…" / "Transcribing…" popup while dictating.
+overlay = true
+
+# Log each dictation to a local history.txt (open it from the tray menu).
+# Stays on your machine; delete history.txt to clear it, or set false to stop.
+save_history = true
 """
 
 
 @dataclass
 class Config:
     hotkey: str = "ctrl_r"
+    quit_hotkey: str = ""
     whisper_model: str = "base.en"
     language: str = "en"
     device: str = "auto"
@@ -60,6 +74,8 @@ class Config:
     word_threshold: int = 10
     restore_clipboard: bool = True
     start_sound: bool = True
+    overlay: bool = True
+    save_history: bool = True
 
 
 def load_config(path: Path = CONFIG_PATH) -> Config:

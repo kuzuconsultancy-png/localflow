@@ -8,13 +8,18 @@ import threading
 
 from pynput import keyboard
 
+from localflow import history
 from localflow import sounds
 from localflow.audio import SAMPLE_RATE, Recorder, save_wav
 from localflow.cleanup import clean
 from localflow.config import Config, load_config
 from localflow.inject import inject_text
+from localflow.overlay import Overlay
 from localflow.stt import Transcriber
 from localflow.tray import Tray
+
+_LISTENING = ("Listening…", "#e03c3c")
+_TRANSCRIBING = ("Transcribing…", "#eba028")
 
 
 def _keyset(*names: str) -> set:
@@ -91,17 +96,26 @@ class App:
         self.capture_test = capture_test
         self.recorder = Recorder()
         self.hotkey = Hotkey(cfg.hotkey)
+        self.quit_hotkey = Hotkey(cfg.quit_hotkey) if cfg.quit_hotkey else None
         self.listener: keyboard.Listener | None = None
+        self.overlay = Overlay() if cfg.overlay and not capture_test else None
         self.transcriber = None if capture_test else Transcriber(cfg)
         self.tray = None if capture_test else Tray(
             on_quit=self.stop,
             get_cleanup=lambda: self.cfg.cleanup_enabled,
             toggle_cleanup=lambda: setattr(self.cfg, "cleanup_enabled", not self.cfg.cleanup_enabled),
+            open_history=history.open_file,
         )
 
     # -- hotkey handling ----------------------------------------------------
     def _on_press(self, key) -> None:
         self.hotkey.track(key, True)
+        if self.quit_hotkey is not None:
+            self.quit_hotkey.track(key, True)
+            if self.quit_hotkey.is_trigger(key) and self.quit_hotkey.mods_held():
+                print("[localflow] quit hotkey — exiting")
+                self.stop()
+                return
         # key-repeat fires on_press continuously while held; only act once
         if self.hotkey.is_trigger(key) and self.hotkey.mods_held() and not self.recorder.recording:
             try:
@@ -116,21 +130,22 @@ class App:
                 sounds.record_start()
             if self.tray:
                 self.tray.set_state("listening")
+            if self.overlay:
+                self.overlay.show(*_LISTENING)
             print("[localflow] recording... (release to stop)")
 
     def _on_release(self, key) -> None:
         # releasing the trigger OR any held modifier ends the utterance
         ends = self.hotkey.is_trigger(key) or self.hotkey.is_required_mod(key)
         self.hotkey.track(key, False)
+        if self.quit_hotkey is not None:
+            self.quit_hotkey.track(key, False)
         if ends and self.recorder.recording:
             audio = self.recorder.stop()
             if self.cfg.start_sound:
                 sounds.record_stop()
             # process off the listener thread so the hotkey stays responsive
             threading.Thread(target=self._handle_audio, args=(audio,), daemon=True).start()
-        elif key == keyboard.Key.esc:
-            print("[localflow] esc — exiting")
-            self.stop()
 
     # -- pipeline -----------------------------------------------------------
     def _handle_audio(self, audio) -> None:
@@ -143,6 +158,8 @@ class App:
             return
         if self.tray:
             self.tray.set_state("transcribing")
+        if self.overlay:
+            self.overlay.show(*_TRANSCRIBING)
         try:
             transcript = self.transcriber.transcribe(audio)
             if not transcript:
@@ -152,16 +169,24 @@ class App:
             cleaned = clean(transcript, self.cfg)
             if cleaned != transcript:
                 print(f"[localflow] cleaned:    {cleaned}")
+            # hide before pasting so the popup can't be the focused window
+            if self.overlay:
+                self.overlay.hide()
             inject_text(cleaned, restore_clipboard=self.cfg.restore_clipboard)
             print("[localflow] injected at cursor")
+            if self.cfg.save_history:
+                history.append(cleaned)
         finally:
             if self.tray:
                 self.tray.set_state("idle")
+            if self.overlay:
+                self.overlay.hide()
 
     # -- lifecycle ----------------------------------------------------------
     def run(self) -> None:
         mode = "capture test — speak once" if self.capture_test else "running"
-        print(f"[localflow] {mode}. Hold {self.cfg.hotkey} to dictate, Esc to quit.")
+        quit_hint = f"{self.cfg.quit_hotkey} to quit" if self.cfg.quit_hotkey else "quit from the tray icon"
+        print(f"[localflow] {mode}. Hold {self.cfg.hotkey} to dictate, {quit_hint}.")
         if self.tray:
             self.tray.start()
         self.listener = keyboard.Listener(on_press=self._on_press, on_release=self._on_release)
@@ -173,6 +198,8 @@ class App:
             self.listener.stop()
         if self.tray:
             self.tray.stop()
+        if self.overlay:
+            self.overlay.stop()
 
 
 def main() -> None:
