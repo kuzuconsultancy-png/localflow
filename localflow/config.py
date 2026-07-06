@@ -17,6 +17,8 @@ DEFAULT_TOML = """\
 
 # Push-to-talk key, held while speaking. pynput key names:
 # "ctrl_r", "alt_r", "f9", "scroll_lock", ... or a single character.
+# Combine a modifier with a key using "+": "alt+w", "ctrl+alt+w", "shift+space".
+# Modifiers: ctrl / alt / shift / win. Recording runs while all keys are held.
 hotkey = "ctrl_r"
 
 # faster-whisper model: tiny.en / base.en / small.en / medium.en / large-v3
