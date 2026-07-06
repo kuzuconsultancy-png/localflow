@@ -31,6 +31,10 @@ run.bat            (or: python -m localflow)
 - **Quit** from the tray icon (right-click → Quit). For a keyboard quit, set `quit_hotkey` (e.g. `ctrl+alt+q`); there is no quit key by default, so a stray Esc can't close the app.
 - Mic check without transcription: `python -m localflow --capture-test` records one utterance to `debug_capture.wav`.
 
+## Auto-start at login
+
+Double-click **`install-autostart.bat`** once. It drops a shortcut in your Windows Startup folder so LocalFlow launches **silently** (no console window, via `pythonw`) every time you log in — you never have to run `run.bat` yourself again. To undo, press `Win+R`, type `shell:startup`, and delete `LocalFlow.lnk`.
+
 ## Config
 
 `config.toml` is created next to the app on first run:
